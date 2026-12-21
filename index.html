@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Adaptive Study Planner</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell"> <!--Holds the whole top banner-->
+
+  <header class="site-header"> <!--Styles the banner-->
+    <div class="dot-grid"> <!--Adds the dot to the background-->
+      <div class="wrap header-inner"> <!--Wrap centers teh contents....header-inner gives the layout-->
+        <div> <!--holds the left sde of the banner contents-->
+          <h2 class="header-title">ADAPTIVE STUDENT PLANNER.</h2>
+        </div><!--Holds Content on the right side-->
+        <div class="header-today"> <!--Date-->
+          <p class="header-today-label">Today</p>
+          <p id="today-date" class="header-today-date" aria-live="polite"></p> <!--aria-live="polite"...notifies on changes-->
+          <div class="header-progress-track"><!--Progress-->
+            <div id="header-progress" class="header-progress-fill" style="width:0%"></div>
+          </div>
+          <p id="header-progress-label" class="header-today-note" aria-live="polite">Loading your plan</p> 
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main">
+
+    <div id="load-state" class="hidden"> <!--Shows when loading storage-->
+      <p>Opening your study plan…</p>
+    </div>
+
+    <div id="dashboard" class="">
+      <section class="summary-grid" aria-label="Today at a glance"> <!--Holds the whole summary section-->
+        <article class="card summary-card">
+          <div id="progress-ring" class="progress-ring" style="--progress:0%">
+            <span id="progress-number" class="progress-number">0%</span>
+          </div>
+          <div>
+            <h2 class="card-title">Today's progress</h2>
+            <p id="progress-description" class="muted" aria-live="polite">No tasks planned yet.</p>
+          </div>
+        </article>
+
+        <article class="card summary-card tint-mint">
+          <div>
+            <h2 class="card-title accent">Your next best move</h2>
+            <p id="recommendation-text" class="recommendation" aria-live="polite"></p>
+          </div>
+        </article>
+
+        <article class="card summary-card tint-sun">
+          <div>
+            <p class="eyebrow-sun">Focus logged</p>
+            <p id="focus-total" class="stat-number">0 min</p>
+            <p id="accuracy-note" class="note-sun">Every focused minute builds momentum.</p>
+          </div>
+        </article>
+      </section>
+
+      <div class="layout"><!--Holds the rest of the page-->
+
+        <div class="column-main"><!--Holds the right column contents-->
+
+          <section class="card panel"> <!--Add task section-->
+            <div class="panel-head">
+              <div>
+                <h2 class="card-title">Add a study task</h2>
+                <p class="muted">A clear estimate helps build a realistic plan.</p>
+              </div>
+            </div>
+            <form id="task-form">
+              <div class="field-grid">
+                <div class="span-2">
+                  <label for="task-name">What do you need to do?</label>
+                  <input id="task-name" type="text" required maxlength="100">
+                </div>
+                <div>
+                  <label for="subject">Category</label>
+                  <input id="subject" type="text" required maxlength="60">
+                </div>
+                <div>
+                  <label for="deadline">Deadline</label>
+                  <input id="deadline" type="date" required>
+                </div>
+                
+                <div>
+                  <label for="duration">Estimated minutes</label>
+                  <input id="duration" type="number" min="5" max="600" value="45" required>
+                </div>
+                <div>
+                  <label for="priority">Priority</label>
+                  <select id="priority">
+                    <option>High</option>
+                    <option selected>Medium</option>
+                    <option>Low</option>
+                  </select>
+                </div>
+                <div class="span-2">
+                  <label for="energy">Best energy level</label>
+                  <select id="energy">
+                    <option>High energy</option>
+                    <option selected>Steady energy</option>
+                    <option>Low energy</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Add to my plan</button>
+            </form>
+          </section>
+
+          <section aria-labelledby="tasks-heading"> <!--Task list section-->
+            <div class="section-head">
+              <div>
+                <h2 id="tasks-heading" class="display">Tasks</h2>
+                <p class="muted">Tick off progress or expand a task to update its details.</p>
+              </div>
+              <span id="task-count" class="count"></span>
+            </div>
+            <div id="task-list" class="task-list"></div>
+            <div id="task-empty" class="card empty-state">
+              <p>Your task list is clear. Add an upcoming assignment, revision session, or reading task to start your plan.</p>
+            </div>
+          </section>
+
+        </div>
+
+        <aside class="column-side"><!--Holds Content on right side of page-->
+
+          <section class="card panel"><!--Adaptive Study Blocks Section-->
+            <div class="panel-head">
+              <div>
+                <h2 class="display">Adaptive study blocks</h2>
+                <p class="muted">Today and tomorrow are planned and kept. Everything later stays flexible.</p>
+              </div>
+            </div>
+
+            <div class="plan-tabs" role="tablist">
+              <button type="button" class="plan-tab is-active" data-day="0" role="tab">Today</button>
+              <button type="button" class="plan-tab" data-day="1" role="tab">Tomorrow</button>
+            </div>
+
+            <div id="schedule-list" class="schedule-list"></div>
+            <p id="schedule-empty" class="muted center pad">Add a task and your plan will appear here.</p>
+
+            <div id="plan-changes" class="plan-changes hidden">
+              <h3 class="changes-title">What changed in your plan</h3>
+              <ul id="plan-changes-list" class="changes-list"></ul>
+            </div>
+
+            <button type="button" id="replan" class="btn btn-ghost full">Rebuild plan from scratch</button>
+          </section>
+
+          <section class="card panel panel-dark"> <!--focus Timer Section-->
+            <h2 class="card-title timer-title">Focus timer</h2>
+            <p id="timer-display" class="timer-number" aria-live="polite">25:00</p>
+            <p class="timer-helper">One distraction-free block at a time.</p>
+
+            <label class="timer-label" for="timer-target">Working on</label>
+            <select id="timer-target" class="timer-select"></select>
+
+            <div class="timer-buttons">
+              <button type="button" id="timer-start" class="btn btn-sun">Start</button>
+              <button type="button" id="timer-pause" class="btn btn-outline">Pause</button>
+              <button type="button" id="timer-reset" class="btn btn-outline">Reset</button>
+            </div>
+            <button type="button" id="timer-complete" class="btn btn-light full">Complete &amp; log session</button>
+          </section>
+
+          <section class="card panel"> <!--Checkin section-->
+            <h2 class="display">Quick check-in</h2>
+            <p class="muted mb">Your energy and time shape a better study plan.</p>
+            <form id="reflection-form" class="stack">
+              <div>
+                <label for="reflection-energy">How is your energy?</label>
+                <select id="reflection-energy">
+                  <option>High energy</option>
+                  <option selected>Steady energy</option>
+                  <option>Low energy</option>
+                </select>
+              </div>
+              <div>
+                <label for="reflection-focus">How is your focus?</label>
+                <select id="reflection-focus">
+                  <option>Clear and focused</option>
+                  <option selected>A little distracted</option>
+                  <option>Hard to focus</option>
+                </select>
+              </div>
+              <div>
+                <label for="available-blocks">Study time available</label>
+                <select id="available-blocks">
+                  <option value="09:00,11:00,15:00">3 blocks · 9am, 11am, 3pm</option>
+                  <option value="09:00,15:00">2 blocks · 9am, 3pm</option>
+                  <option value="18:00">1 block · 6pm</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-coral full">Save check-in &amp; adapt plan</button>
+            </form>
+          </section>
+
+          <section class="card panel"> <!--Week Ahead Task list-->
+            <h2 class="display">Week ahead</h2>
+            <p class="muted mb">Planned minutes for the next two days, deadline load after that.</p>
+            <div id="week-list" class="week-list"></div>
+          </section>
+
+        </aside>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<template id="task-template">
+  <article class="task-row card">
+    <div class="task-main">
+      <input class="task-check" type="checkbox" aria-label="Mark task complete">
+      <div class="task-body">
+        <div class="task-head">
+          <span class="task-name"></span>
+          <span class="task-priority"></span>
+          <span class="task-overdue hidden">Overdue</span>
+          <span class="task-scheduled hidden"></span>
+        </div>
+        <p class="task-meta"></p>
+        <div class="task-progress-track"><div class="task-progress-fill"></div></div>
+        <details class="task-edit">
+          <summary>Edit task details</summary>
+          <div class="field-grid tight">
+            <div>
+              <label>Task name<input class="edit-name" type="text"></label>
+            </div>
+            <div>
+              <label>Category<input class="edit-subject" type="text"></label>
+            </div>
+            <div>
+              <label>Deadline<input class="edit-deadline" type="date"></label>
+            </div>
+            <div>
+              <label>Minutes<input class="edit-duration" type="number" min="5"></label>
+            </div>
+            <div>
+              <label>Priority<select class="edit-priority">
+                <option>High</option><option>Medium</option><option>Low</option>
+              </select></label>
+            </div>
+            <div>
+              <label>Energy<select class="edit-energy">
+                <option>High energy</option><option>Steady energy</option><option>Low energy</option>
+              </select></label>
+            </div>
+          </div>
+          <div class="task-actions">
+            <button type="button" class="save-task btn btn-primary small">Save changes</button>
+            <button type="button" class="delete-task btn btn-ghost small">Delete</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </article>
+</template>
+<script src="script.js"></script>
+</body>
+
+</html>
