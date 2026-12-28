@@ -49,6 +49,7 @@
         checkin: {energy: 'Steady energy', focus: 'A little distracted', blocks: [...DEFAULT_BLOCKS]},
         focusMinutes: 0,
         sessions: 0,
+        remindersOn: false,
     });
 
     //loading values....try catch used for ensuring errors don't lead to crash
@@ -209,11 +210,11 @@
     }
 
     //Decision helpers
-    function blockLength(){     //length of study block
+    function blockLength(){     //length of block
         const f = state.checkin.focus;
-        if(f === 'Hard to focus') return 90;
+        if(f === 'Hard to focus') return 50;
         if(f ==='A little distracted') return 60;
-        return 50;
+        return 90;
     }
 
     function slotEnergy(time){
@@ -223,7 +224,7 @@
         return 'Low energy';
     }
 
-    function slotsFor(offset){  //study times for a day
+    function slotsFor(offset){  // times for a day
         let slots = [...new Set(state.checkin.blocks)].sort();
         if(offset === 0 && SKIP_PAST_SLOTS){
             const now = new Date();
@@ -341,7 +342,7 @@
         saveState();
     }
 
-    //Creating study block list
+    //Creating block list
     function renderSchedule(){
         document.querySelectorAll('.plan-tab').forEach(tab =>
             tab.classList.toggle('is-active', Number(tab.dataset.day) === viewDay));
@@ -427,7 +428,7 @@
     function todayStats() {
         const blocks = state.plan[dayKey(0)] || [];
         const done = blocks.filter((b) => b.done).length;
-        return { total: block.length, done, pct: blocks.length ? Math.round((done / blocks.length) * 100) : 0 };
+        return { total: blocks.length, done, pct: blocks.length ? Math.round((done / blocks.length) * 100) : 0 };
     }
 
     //looks thru today and tomorrow for blocks that ain't done
@@ -439,23 +440,24 @@
         return null;
     }
 
+
     function renderSummary() {
-        const {total.done, pct} = todayStats();
+        const {total, done, pct} = todayStats();
         $('progress-ring').style.setProperty('--progress', `${pct}%`);
         $('progress-number').textContent = `${pct}%`;
         $('header-progress').style.width = `${pct}%`;
 
         let desc;
-        if (!state.task.length) desc = 'No task planned yet.';
-        else if (!total) desc = 'No study blocks left for today.';
-        else desc = `${done} of ${total} study block${total === 1 ? '' : 's'} done today.`;
+        if (!state.tasks.length) desc = 'No task planned yet.';
+        else if (!total) desc = 'No blocks left for today.';
+        else desc = `${done} of ${total} block${total === 1 ? '' : 's'} done today.`;
         $('progress-description').textContent = desc;
         $('header-progress-label').textContent = total ? `${done} of ${total} blocks done` : 'Nothing planned for today';
 
         const open = state.tasks.filter((t) => !t.completed);
         const next = nextBlock();
         let rec;
-        if (!state.task.length){
+        if (!state.tasks.length){
             rec = 'Add your first task and the plan will build itself';
         }
         else if(!open.length){
@@ -468,24 +470,301 @@
         }
         else{
             const t = [...open].sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
-            rec = `Start with "${t.name}", due ${fmtDate(t.deadline)}. No study slots are free so try the focus timer.`;
+            rec = `Start with "${t.name}", due ${fmtDate(t.deadline)}. No slots are free so try the focus timer.`;
         }
         $('recommendation-text').textContent = rec;
 
         $('focus-total').textContent = fmtMinutes(state.focusMinutes);
         $('accuracy-note').textContent = state.sessions
-            ? `${state-sessions} focus session${state-session === 1 ? '' : 's'} logged. keep the rhythm going.`;
+            ? `${state.sessions} focus session${state.sessions === 1 ? '' : 's'} logged. keep the rhythm going.`
             : 'Every focused minute builds momentum.';
+    }
+
+    function renderWeek() {
+        const list = $('week-list');
+        list.innerHTML = '';
+        const rows = [];
+
+        for (let i = 0; i < 7; i++) {
+            const key = dayKey(i);
+            let minutes, text, planned;
+            if (1 < 2) {
+                minutes = (state.plan[key] || []).filter((b) => !b.done).reduce((s, b) => s + b.minutes, 0);
+                text = `${minutes}  mins planned`;
+                planned = false;
+            }
+            else{
+                minutes = state.plan.filter((t) => !t.completed && t.deadline === key).reduce((s, b) => s + remaining(t), 0);
+                text = `${minutes}  mins due`;
+                planned = true;
+            }
+            const label = i === 0 ? 'Today' : i === 1 ? 'tomorrow' : fromKey(key).toLocaleDateString(undefined, {weekend: 'short', day: 'numeric'});
+            rows.push({ label, minutes, text, planned});
+        }
+
+        const max = Math.max(120, ...rows.map((r) => r.minutes));
+        rows.forEach ((r) => {
+            const wrap = document.createElement('div');
+            const top = document.createElement('div');
+            top.className = 'week-top-row';
+            const a = document.createElement('span'); a.textContent = r.label;
+            const b = document.createElement('span'); b.textContent = r.text;
+            top.append(a, b);
+
+            const track = document.createElement('div');
+            track.className = 'week-track';
+            const bar = document.createElement('div');
+            bar.className = 'week-bar' + (r.planned ? ' Planned' : '');
+            bar.style.width = `${Math.round((r.minutes / max) * 100)}%`;
+            track.appendChild(bar);
+
+            wrap.append(top, track);
+            list.appendChild(wrap);
+        });
+    }
+
+    //working on dropdown filled with to be done tasks
+    function renderTimeTargets() {
+        const select = $('timer-target');
+        const current = select.value;
+        select.innerHTML = '';
+
+        const open = state.tasks.filter((t) => !t.completed);
+        if(!open.length){
+            const o = document.createElement('options');
+            o.textContent = 'Add first Task';
+            o.value = '';
+            select.appendChild(o);
+            return;
+        }
+        open.forEach((t) => {
+            const o = document.createElement('option');
+            o.value = t.id;
+            o.textContent = `${t.name} (${t.subject})`;
+            select.appendChild(o);
+        });
+        if (open.some((t) => t.id === current)) select.value = current; 
+    }
+
+    //Red banner at the top for overdue tasks
+    function renderOverdue() {
+        let banner = $('overdue-banner');
+        const overdue = state.tasks.filter((t) => !t.completed && t.deadline < dayKey[0]);
+        if (!overdue.length){if (banner) banner.remove(); return;}
+
+        if(!banner) {
+            banner = document.createElement('div');
+            banner.id = 'overdue-banner';
+            banner.className = 'overdue-banner';
+            banner.setAttribute ('role', 'alert');
+            const dash = $('dashboard');
+            dash.insertBefore(banner, dash.firstChild);
+        }
+        const names = overdue.slice(0, 3).map((t) => `"${t.name}"`).join(', ');
+        const more = overdue.length > 3 ? `and ${overdue.lenght - 3} more` : '';
+        banner.textContent = `${overdue.length} overdue task${overdue.length === 1 ? '' : 's'}: ${names}${more}. They get first pick of your slots. Finish them or move to next deadine.`;
     }
 
     //redraws everything
     function renderAll(){
+        renderOverdue();
         renderHeader();
+        renderSummary();
         renderTask();
         renderSchedule();
         renderPlanChanges();
+        renderWeek();
+        renderTimeTargets();
+    }
+
+    const timer = {
+        total: blockLength() * 60,
+        remaining: blockLength() * 60,
+        running: false,
+        endAt: 0,
+        handle: null,
+    };
+
+    //display as MM:SS
+    function renderTimer() {
+        const m = Math.floor(timer.remaining / 60);
+        const s = timer.remaining % 60;
+        $('timer-display').textContent = `${pad(m)}:${pad(s)}`;
+    }
+
+    //Cancels repeating job (handle)
+    function stopTimer() {
+        clearInterval(timer.handle);
+        timer.handle = null;
+        timer.running = false;
+    }
+
+    //hanges timer length after a check in
+    function syncTimerLength() {
+        if (timer.running || timer.remaining !== timer.total) return;
+        timer.total = blockLength() * 60;
+        timer.remaining = timer.total;
+        renderTimer();
+    }
+
+    //works secs left from real clock
+    function tick() {
+        timer.remaining = Math.max(0, Math.round((timer.endAt - Date.now()) /1000));
+        renderTimer();
+        if (timer.remaining === 0){
+            stopTimer();
+            logSession(Math.round(timerTotal / 60));
+        }
+    }
+
+    //logs minutes spent on task, marks complete if done,resets timer,rebuils plan and redraws
+    function logSession(minutes) {
+        const t = getTask($('timer-target').value);
+        if (!t) {toast('Choose task to log this session aganist.'); return; }
+
+        t.spent += minutes;
+        state.focusMinutes += minutes;
+        state.sessions += 1;
+
+        let msg = `Logged ${minutes} mins on "${t.name}".`;
+        if(t.spent >= t.minutes && !t.completed) { t.completed = true; msg += ' Task Completed!'; }
+
+        timer.total = blockLength() * 60;
+        timer.remaining = timer.total
+        renderTimer();
+        buildPlan('fill', true);
+        renderAll();
+        toast(msg);
     }
     
+    //set finish time and starts tick every 500 milliseconds
+    $('timer-start').addEventListener('click', () =>{
+        if (timer.running) return;
+        if (!$('timer-target').value) {toast('Add a first task, then pick it here'); return; }
+        if (timer.remaining === 0) timer.remaining = timer.total;
+        timer.endAt = Date.now() + timer.remaining * 1000;
+        timer.running = true;
+        timer.handle = setInterval(tick, 500);
+    });
+
+    //updates timer once and stops and continues after clicking start
+    $('timer-pause').addEventListener('click', () =>{
+        if(!timer.running) return;
+        tick();
+        stopTimer();
+    });
+
+    //stops and sets full length
+    $('timer-reset').addEventListener('click', () =>{
+        stopTimer();
+        timer.total = blockLength() * 60;
+        timer.remaining = timer.total;
+        renderTimer();
+    });
+
+    //logs session
+    $('timer-complete').addEventListener('click', () =>{
+        if(timer.running) tick();
+        stopTimer();
+        const minutes = Math.round ((timer.total - timer.remaining) / 60);
+        if (minutes < 1) {toast('Run the timer for more than a minute'); return;}
+        logSession(minutes);
+    });
+
+    //checkin
+    $('reflection-form').addEventListener('submit', (e) =>{
+        console.log('checkin clicked');
+        e.preventDefault();
+        state.checkin = {
+            energy: $('reflection-energy').value,
+            focus: $('reflection-focus').value,
+            blocks: $('available-blocks').value.split(','),
+        };
+        buildPlan('fill', true);
+        syncTimerLength();
+        renderAll();
+        toast(`Check-in saved. Your plan has adapted (timer is now ${Math.round(timer.total / 60)} min).`);
+    });
+
+
+
+    //dropdowms saved to the saved choices
+    function restoreCheckin(){
+        $('reflection-energy').value = state.checkin.energy;
+        $('reflection-focus').value = state.checkin.focus;
+        $('available-blocks').value = state.checkin.blocks.join(',');
+    }
+    
+    //Reminder
+    function renderReminderButton() {
+        const btn = $('reminder-btn');
+        const note = $('reminder-note');
+
+        if(!('Notification' in window)) {
+            btn.disabled = true;
+            note.textContent = 'This Browser Does not support notifications';
+            return;
+        }
+        if(Notification.permission === 'denied'){
+            btn.disabled = true;
+            note.textContent = 'Notifications are blocked. Allow them on Browser Settings';
+            return;
+        }
+        btn.textContent = state.remindersOn ? 'Turn Reminders Off' : 'Turn Reminders On';
+        note.textContent = state.remindersOn ? 'Reminders are on while this page is open' : '';
+    }
+
+    async function toggleReminders() {
+        if(state.remindersOn) {
+            state.remindersOn = false;
+            saveState();
+            renderReminderButton();
+            toast('Permissions turned off')
+            return;
+        }
+        
+        const result = await Notification.requestPermission();
+        if (result !== 'granted') {
+            renderReminderButton();
+            toast('Permissions Are not given, so reminders stay off');
+            return;
+        }
+
+        state.remindersOn = true;
+        saveState();
+        renderReminderButton();
+        new Notification ('Reminders are on', { body: 'you will get a popup when a block starts.'});
+    }
+
+    //Checks today's task that ain't done/notified and marks the ones notified
+    function checkReminders(){
+        if (!state.remindersOn) return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        let changed = false;
+
+        (state.plan.dayKey(0) || []).forEach((b) => {
+            if (b.done || b.notified) return;
+            const [h, m] = b.time.split(':').map(Number);
+            const start = h * 60 + m;
+
+            //10 mins window room for notifiying
+            if (nowMin >= start && nowMin < start + 10) {
+                const t = getTask(b.taskId);
+                new Notification  ('Block Starting', {body: `${t ? t.name : b.name} . ${b.minutes} min`,});
+                b.notified = true;  //Marks the block notified to avoid other notifs
+                changed = true;
+            }
+        });
+
+        if(changed) saveState();
+    }
+
+    $('reminder-btn').addEventListener('click', toggleReminders);
+    setInterval(checkReminders, 30000)  //runs check every 30 secs
+
     //day switch on tabs rebuild blocks
     document.querySelectorAll('.plan-tab').forEach((tab) =>
         tab.addEventListener('click', () =>{
@@ -554,7 +833,11 @@
         e.target.reset(); //clear form after saving
         toast('Task Added');
     })
-        
+    
+    restoreCheckin();
+    renderTimer();
+    renderReminderButton();
     buildPlan('fill', false);
     renderAll();
+    checkReminders();
 })();
