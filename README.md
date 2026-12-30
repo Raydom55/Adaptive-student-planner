@@ -21,12 +21,12 @@ A web app that turns your study tasks into a daily plan that adapts to your ener
 4. Start the timer and log your session.
 
 ## How it works
-The app works using a loop of user action -> Change state -> Rebuild the plan -> Redraw the Page-> save and repeat loop.
-The tasks are organized and adapted using a score system where the task with highest score claims the slot:
-  Urgency – Overdue = 100, Due today = 80, Due tomorrow = 60, in 2 days = 45, within a week = 25, later = 8. 
-  Priority – High = +30, Medium = +15, Low = 0. 
-  Energy Match - +12 if the tasks best energy matches the slot. 
-  Variety – If the same task is done on the previous slot = -8 
+- The app works using a loop of user action -> Change state -> Rebuild the plan -> Redraw the Page-> save and repeat loop.
+- The tasks are organized and adapted using a score system where the task with highest score claims the slot:
+  - Urgency – Overdue = 100, Due today = 80, Due tomorrow = 60, in 2 days = 45, within a week = 25, later = 8.
+  - Priority – High = +30, Medium = +15, Low = 0.
+  - Energy Match - +12 if the tasks best energy matches the slot. 
+  - Variety – If the same task is done on the previous slot = -8 
 
 ## Project structure
 - index.html: the page layout
